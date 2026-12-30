@@ -21,8 +21,9 @@ Quick start
     res = simulate({"HSE_R": i_nA}, dt_s=1/120)  # i_nA: array (T,)
     res.spike_times_ms["MOT_R"], res.rate_hz["MOT_R"], res.v_mV["HSE_R"]
 
-    # variant without chemical synapses
-    c = Circuit(gap_junction_params())
+    # gap junctions only, relative strengths from the preprint; and its control
+    c = Circuit(preprint_params())
+    c = Circuit(preprint_params(gj_mode="resting_mn"))   # no efference copy
 
 Units
 -----
@@ -134,7 +135,7 @@ PRESET_MOS = MNParams(-63.0, 1.45, 170.0, 46.0, 0.28, 360.0, 4.2)
 FITTED_MOT = replace(README_MOT, g_nap_uS=2.7)
 FITTED_MOS = replace(README_MOS, g_nap_uS=1.33)
 
-GJ_MODES = ("bidirectional", "lptc_to_mn", "mn_to_lptc", "off")
+GJ_MODES = ("bidirectional", "resting_mn", "lptc_to_mn", "mn_to_lptc", "off")
 
 
 @dataclass(frozen=True)
@@ -160,9 +161,11 @@ class CircuitParams:
     g_gj_hs_mos_uS: float = 0.1
     g_gj_hs_mot_uS: float = 0.1
     c_gj_mn_nF: float = 0.8
-    # Direction of LPTC <-> MN junctions. "lptc_to_mn" removes only the
-    # efference copy; "off" removes both directions. LPTC chains are unaffected
-    # (set g_gj_lptc_uS=0 for those).
+    # LPTC <-> MN junctions; LPTC chains are unaffected (g_gj_lptc_uS=0 for those).
+    #   resting_mn   no efference copy: LPTCs see each MN held at its mean resting
+    #                voltage, so the electrical load on them stays. Best control.
+    #   lptc_to_mn   no current into LPTCs at all: also removes that load.
+    #   mn_to_lptc   efference copy only.   off   neither direction.
     gj_mode: str = "bidirectional"
 
     chemical_synapses: bool = True     # False: gap junctions only, BIPS drops out
@@ -208,6 +211,19 @@ def gap_junction_params(**changes) -> CircuitParams:
     return replace(base, **changes)
 
 
+def preprint_params(**changes) -> CircuitParams:
+    """Gap junctions only, HS->MOT : HS->MOS = 7 : 3 as in Falt et al. (2026).
+
+    The preprint sets the summed coupling of the seven MOS partners equal to that
+    of the three MOT partners. ASSUMPTION: the total per HS cell stays 0.2 uS; the
+    preprint gives no absolute strength. g_nap refitted to 120 / 100 Hz at rest.
+    """
+    base = gap_junction_params(
+        mot=replace(README_MOT, g_nap_uS=2.95), mos=replace(README_MOS, g_nap_uS=2.2),
+        g_gj_hs_mot_uS=0.14, g_gj_hs_mos_uS=0.06, g_gj_vs_mos_uS=0.06)
+    return replace(base, **changes)
+
+
 def rescale(p: CircuitParams, s: float) -> CircuitParams:
     """Multiply every capacitance, conductance and current by s.
 
@@ -246,7 +262,7 @@ def _h_inf_ca(v):
 
 @njit(cache=True)
 def _advance(n_steps, dt, cm, e_na, e_k, e_ca, state, cell, spiking, enabled,
-             i_const, noise, gj_ab, gj_g, gj_tau, gj_on, gj_vf,
+             i_const, noise, gj_ab, gj_g, gj_tau, gj_on, gj_vf, gj_ref, gj_vref,
              syn_pq, syn_alpha, syn_gmax, syn_erev, syn_g, syn_dg, syn_prev,
              tau_syn, v_rel, v_range, decay, spike_thr, spike_steps, n_spikes):
     """Forward Euler, same operation order as the viewer. Mutates its arrays."""
@@ -266,7 +282,12 @@ def _advance(n_steps, dt, cm, e_na, e_k, e_ca, state, cell, spiking, enabled,
             else:
                 gj_vf[j] = raw
             i = gj_g[j] * gj_vf[j]
-            itot[a] += i * gj_on[j, 0]
+            if np.isnan(gj_ref[j]):
+                itot[a] += i * gj_on[j, 0]
+            else:
+                raw = gj_ref[j] - state[a, 0]
+                gj_vref[j] = gj_vref[j] + (raw - gj_vref[j]) / gj_tau[j] * dt if gj_tau[j] > 1e-9 else raw
+                itot[a] += gj_g[j] * gj_vref[j]
             itot[b] -= i * gj_on[j, 1]
 
         for j in range(syn_pq.shape[0]):
@@ -341,6 +362,16 @@ def _gap_junctions(p):
     return [g for g in out if g[2] > 0]
 
 
+def _mean_rest_voltage(p):
+    c = Circuit(p)
+    total = np.zeros(N_CELLS)
+    n = int(round(1.0 / p.dt_ms / 10)) or 1     # sample every 0.1 ms for 1 s
+    for _ in range(10000):
+        c._run(n, np.zeros(N_CELLS))
+        total += c._state[:, 0]
+    return total / 10000
+
+
 class Circuit:
     """Stateful simulation. Starts settled: ``settle_ms`` runs on every reset."""
 
@@ -376,12 +407,18 @@ class Circuit:
         gj = [g for g in _gap_junctions(p)
               if g[0] not in p.disabled and g[1] not in p.disabled]
         to_lptc = p.gj_mode in ("bidirectional", "mn_to_lptc")
-        to_mn = p.gj_mode in ("bidirectional", "lptc_to_mn")
+        to_mn = p.gj_mode in ("bidirectional", "resting_mn", "lptc_to_mn")
         self._gj_ab = np.array([(INDEX[a], INDEX[b]) for a, b, *_ in gj], dtype=np.int64).reshape(-1, 2)
         self._gj_g = np.array([g[2] for g in gj], dtype=float)
         self._gj_tau = np.array([g[3] / g[2] for g in gj], dtype=float)
         self._gj_on = np.array([(to_lptc, to_mn) if g[4] else (1, 1) for g in gj],
                                dtype=float).reshape(-1, 2)
+        self._gj_ref = np.full(len(gj), np.nan)
+        if p.gj_mode == "resting_mn":
+            v_rest = _mean_rest_voltage(replace(p, gj_mode="bidirectional", noise_nA=0.0))
+            for j, g in enumerate(gj):
+                if g[4]:
+                    self._gj_ref[j] = v_rest[INDEX[g[1]]]
 
         syn = []
         for (a, b), (n, erev) in CHEMICAL_SYNAPSES.items():
@@ -410,6 +447,7 @@ class Circuit:
             am, bm, ah, bh, an, bn = _rates(v)
             self._state[k] = (v, am / (am + bm), ah / (ah + bh), an / (an + bn), _h_inf_ca(v))
         self._gj_vf = np.zeros(len(self._gj_g))
+        self._gj_vref = np.zeros(len(self._gj_g))
         self._syn_g = np.zeros(len(self._syn_gmax))
         self._syn_dg = np.zeros(len(self._syn_gmax))
         self._syn_prev = np.full(len(self._syn_gmax), -65.0)
@@ -444,6 +482,7 @@ class Circuit:
                  self._state, self._cell, self._spiking, self._enabled,
                  self._bias + i_ext, p.noise_nA,
                  self._gj_ab, self._gj_g, self._gj_tau, self._gj_on, self._gj_vf,
+                 self._gj_ref, self._gj_vref,
                  self._syn_pq, self._syn_alpha, self._syn_gmax, self._syn_erev,
                  self._syn_g, self._syn_dg, self._syn_prev,
                  p.tau_syn_ms, p.v_release_mV, p.v_release_range_mV,

@@ -87,6 +87,39 @@ Once the synapse decays, the chemical synapses change little: rates, efference
 copy and visual drive are nearly the same. The variant is simpler and
 left-right symmetric, but does not strengthen the weak visual direction.
 
+## Comparison with the preprint
+
+Falt et al. 2026, doi:10.64898/2026.08.11.744090. Values marked ≈ were read off the
+figures by eye. `preprint_params()` is the gap-junction-only circuit with the
+preprint's relative strengths: seven MOS partners together equal three MOT
+partners, so HS-MOT : HS-MOS = 7 : 3 (the viewer uses 1 : 1).
+
+| | Measured | Model (`preprint_params`) |
+|---|---|---|
+| HS during a fast backward saccade | ≈ -1.1 mV, mean of one example recording (Fig. 5f) | -1.0 mV when MOT drops by 18 Hz and MOS by 22 Hz for 50 ms |
+| HS while both MNs are inhibited (GtACR1) | ≈ -1.5 mV against control flies at the end of the light (Fig. 5e) | -1.6 mV with MNs held at -57 mV, -5.9 mV at -65 mV |
+| Sign: backward movement, less MN activity | HS hyperpolarises | same |
+| VS1-4 efference copy | not recorded, only predicted | about 0.55 times the HS value at +10 nA into all MNs |
+| HS response to a moving grating | ≈ +8 / -5 mV (Fig. 4i) | input; +8 mV in HS raises MOT by only 6 Hz |
+
+- **The size of the efference copy is plausible, but does not fix the junction
+  strength.** The preprint reports no firing rate and no membrane voltage of MOT
+  or MOS (calcium only). A quarter of the strength with MNs at -65 mV gives
+  -1.7 mV, as good a match as the present strength at -57 mV.
+- **Needed to fix it:** MOT/MOS voltage or spike rate during saccades or GtACR1,
+  or a paired recording.
+- **Chemical synapses:** in shakB2 flies, HS/VS activation and inhibition no
+  longer move the retina in opposite directions, and the OKR is strongly reduced.
+  This supports leaving the chemical synapses out.
+- **Weak visual direction:** the preprint shows a clear OKR and calcium responses
+  in MOT and MOS. Whether +6 Hz would suffice is open.
+
+### Control without efference copy: `gj_mode="resting_mn"`
+
+LPTCs see each MN held at its mean resting voltage. The efference copy is gone
+(0.00 mV), while HS rest (-54.8 mV), its response to current and the motor rates
+stay as in the full circuit. Prefer it to `lptc_to_mn`, which also removes the load.
+
 ## Absolute scale is undetermined
 
 Multiplying all capacitances, conductances and currents by one factor changes no
@@ -106,6 +139,6 @@ in mV stay the same.
 | Rate targets 120 / 100 Hz | from README | recordings not in this repository |
 | g_NaP as the fitted parameter | README | assumption; VL, gK or bias would also work |
 | BIPS and H2 = README MOT values | kept from viewer | assumption, no data |
-| Gap junction strengths 0.05 / 0.1 | kept from viewer | assumption, equal for all pairs |
+| Gap junction strengths 0.05 / 0.1 | kept from viewer; 7 : 3 in `preprint_params` | ratio from preprint, absolute strength is an assumption |
 | Absolute scale | 1 nF kept | open; needs measured Cm or R_in |
-| Size of the efference copy | result, not fitted | to be compared with recordings |
+| Size of the efference copy | result, not fitted | plausible against the preprint, see above |

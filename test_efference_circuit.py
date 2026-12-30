@@ -231,6 +231,34 @@ def test_gap_junction_variant_efference_copy(gj_mode, expected):
         assert shift(res, cell) == pytest.approx(expected, abs=0.3)
 
 
+# ── Coupling ratio from the preprint, and the control without efference copy ──
+
+def test_preprint_variant():
+    p = ec.preprint_params()
+    # seven MOS partners together as strong as the three MOT partners
+    assert 7 * p.g_gj_hs_mos_uS == pytest.approx(3 * p.g_gj_hs_mot_uS)
+    assert p.g_gj_vs_mos_uS == p.g_gj_hs_mos_uS
+    res = simulate(params=p, duration_s=2, dt_s=DT)
+    assert side_mean(res, "MOT") == pytest.approx(120, abs=2)
+    assert side_mean(res, "MOS") == pytest.approx(100, abs=2)
+
+
+def test_resting_mn_removes_the_efference_copy_but_not_the_load():
+    def run(gj_mode, cells, amp):
+        i = np.zeros(1300)
+        i[500:] = amp
+        return simulate({c: i for c in cells}, DT, ec.preprint_params(gj_mode=gj_mode))
+    assert shift(run("bidirectional", MNS, 10.0), "HSE_R") > 0.5
+    control = run("resting_mn", MNS, 10.0)
+    assert abs(shift(control, "HSE_R")) < 0.01
+    assert side_mean(control, "MOT", 700) > side_mean(control, "MOT", 0, 500) + 10
+    both = run("bidirectional", HS, -2.5)
+    ctrl = run("resting_mn", HS, -2.5)
+    assert ctrl.mean_v("HSE_R", 0, 500) == pytest.approx(both.mean_v("HSE_R", 0, 500), abs=0.2)
+    assert shift(ctrl, "HSE_R") == pytest.approx(shift(both, "HSE_R"), abs=0.5)
+    assert shift(run("lptc_to_mn", HS, -2.5), "HSE_R") < 3 * shift(both, "HSE_R")
+
+
 # ── Interface ────────────────────────────────────────────────────────────────
 
 def test_step_keeps_time_and_reset_repeats():
