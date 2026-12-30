@@ -1,0 +1,85 @@
+# Efference-copy circuit model: what was checked, what was changed
+
+`efference_circuit.py` is the 22-cell Tier 1 model of the viewer as a standalone
+Python module. With `viewer_params(...)` it reproduces the viewer's JavaScript to
+better than 1e-4 mV in all 22 cells (tested by running that JavaScript in Node).
+The viewer itself is not changed.
+
+All rates are means of the left and right cell, without noise, after settling.
+
+## Findings in the viewer model
+
+| Reported | Checked | Result |
+|---|---|---|
+| MOT falls silent with preset and README values | confirmed, cause found | last spike 90-160 ms after the start, then 0 Hz. The MN→MN synapse never decays (below). |
+| Conductances labelled nS act as µS | confirmed | Cm is in nF and dV/dt in mV/ms, so g must be µS. Read literally as nS the model cannot spike. |
+| BIPS uses MOT values | confirmed | It spikes, but is treated as a graded releaser. No recordings behind it. |
+| H2 has no connections | confirmed | It is also not passive, as the README says, but an isolated copy of MOT that fires. |
+| Efference copy shifts HS by about 0.1 mV | confirmed only for one case | 0.10 mV in HSE_L with UI start values and +10 nA into MOT. The right side gives 0.8 mV, because MOT_R is blocked. Not meaningful while the synapse is broken. |
+
+### Why MOT falls silent
+
+The comment in the viewer specifies an alpha function,
+g(t) = (gMax/τ)·t·exp(−t/τ). The code integrates only
+
+    dg/dt = kick,   dkick/dt = -kick/τ
+
+and omits `- g/τ`. Every spike therefore adds gMax permanently. With the README
+values MOS_R→MOT_R reaches 17 µS after 1 s, against a MOT leak of 0.42 µS, and
+holds MOT near -32 mV in depolarisation block. MOT_R fails before MOT_L because it
+receives 6 contacts instead of 3. The gap junctions are not the cause: MOT is
+also silent without them. The viewer's auto-calibration measures only the first
+500 ms, which contain the transient.
+
+| Cell values | MOT / MOS, viewer synapse | MOT / MOS, decaying synapse |
+|---|---|---|
+| UI start values | 71 / 131 Hz (MOT_L 142, MOT_R 0) | 75 / 81 Hz |
+| Preset "120 / 100" | 0 / 154 Hz | 92 / 104 Hz |
+| README "calibrated" | 0 / 155 Hz | 109 / 102 Hz |
+| **Module default** (README, g_NaP 2.70 / 1.33) | | **120 / 100 Hz** |
+
+Only g_NaP was refitted, the README's "primary lever" (MOT 1.748 → 2.70, MOS
+1.510 → 1.33). The rates are unchanged at a four times smaller step.
+
+## Efference copy in the repaired model
+
+Constant current into MOT and MOS on both sides; shift of mean HSE_R voltage:
+
+| Drive | MOT_R | MOS_R | bidirectional | `lptc_to_mn` | `off` |
+|---|---|---|---|---|---|
+| +10 nA | 122 → 140 Hz | 102 → 116 Hz | +0.69 mV | 0.00 | 0.00 |
+| +60 nA | 122 → 196 Hz | 102 → 165 Hz | +2.17 mV | 0.00 | 0.00 |
+
+- The sign follows the motor neuron: inhibiting MOT hyperpolarises HS.
+- `lptc_to_mn` removes only the efference copy and changes motor rates by at most
+  about 4 Hz, so it is the control to compare against. `off` also removes the
+  visual drive through the junctions and lowers MOS to 92 Hz.
+- Raising all LPTC-MN junctions from 0.1 to 0.5 µS lifts the +60 nA shift only to
+  3.4 mV, and moves the resting rates to 134 / 124 Hz.
+- **The visual direction is weak.** Depolarising HSN, HSE and HSS together by
+  6 mV raises MOT by about 3 Hz. Graded chemical release starts at -40 mV, but HS
+  rests at -55 mV, so only the gap junctions carry signal. This matters for any
+  closed loop.
+
+## Absolute scale is undetermined
+
+Multiplying all capacitances, conductances and currents by one factor changes no
+voltage and no spike time (`rescale`, tested). The present numbers imply 1 nF and
+an HS input resistance of about 2.4 MΩ without LPTC-MN junctions, while the nominal
+`R_in` is 150 MΩ: it enters only as a small extra leak. Matching the nominal R_in
+values would need a factor of roughly 1/60 (HS) to 1/110 (MOT), hence about
+9-16 pF and LPTC-MN junctions of about 0.9-1.6 nS. Rates and the efference copy
+in mV stay the same.
+
+## Assumptions and open decisions
+
+| Item | In the module | Status |
+|---|---|---|
+| Decaying MN→MN synapse | follows the viewer's comment | repair of a coding error |
+| Peak of that synapse | gMax/e per spike, as in the formula | assumption; "gMax = peak" would be e times stronger |
+| Rate targets 120 / 100 Hz | from README | recordings not in this repository |
+| g_NaP as the fitted parameter | README | assumption; VL, gK or bias would also work |
+| BIPS and H2 = README MOT values | kept from viewer | assumption, no data |
+| Gap junction strengths 0.05 / 0.1 | kept from viewer | assumption, equal for all pairs |
+| Absolute scale | 1 nF kept | open; needs measured Cm or R_in |
+| Size of the efference copy | result, not fitted | to be compared with recordings |
