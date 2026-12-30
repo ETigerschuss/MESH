@@ -3,7 +3,7 @@
 `efference_circuit.py` is the 22-cell Tier 1 model of the viewer as a standalone
 Python module. With `viewer_params(...)` it reproduces the viewer's JavaScript to
 better than 1e-4 mV in all 22 cells (tested by running that JavaScript in Node).
-In the viewer, only the missing synapse decay was repaired (one line). "Viewer
+In the viewer, only the missing synapse decay was repaired (one line per tier). "Viewer
 synapse" below means the code before that repair.
 
 Unless a side is named, rates are means of the left and right cell, without noise,
@@ -42,10 +42,11 @@ also silent without them. The viewer's auto-calibration measures only the first
 
 The repaired viewer, run in a browser with its default noise, gives 76 / 81 Hz with
 the start values and 92 / 104 Hz with the preset, so the button label
-"MOT~120 / MOS~100" is still off for MOT. A viewer built earlier, including the one
-under Releases, keeps the error until it is rebuilt. The Tier 2 code has the same
-omission, but without effect: it applies the synapse only from MOT/MOS to LPTCs,
-and the connectome has no such contacts.
+"MOT~120 / MOS~100" is still off for MOT. A viewer built earlier from this repository
+keeps the error until it is rebuilt. The pre-built viewer under Releases (v1.0.0) is
+not affected: it contains no circuit model. The Tier 2 code had the same omission and
+is repaired too, without changing any result: it applies the synapse only from MOT/MOS
+to LPTCs, and the connectome table has no such contacts.
 
 Only g_NaP was refitted, the README's "primary lever" (MOT 1.748 → 2.70, MOS
 1.510 → 1.33). The rates are unchanged at a four times smaller step.
