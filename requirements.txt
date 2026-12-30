@@ -7,6 +7,7 @@ pyfqmr>=0.2.0             # mesh decimation backend used by navis for figures
 # Geometry and numerics
 trimesh>=3.20.0
 numpy>=1.24.0
+numba>=0.59.0             # efference_circuit.py integrator
 scipy>=1.10.0             # k-d tree, Ward clustering, morphology
 pandas>=2.0.0
 

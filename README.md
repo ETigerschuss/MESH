@@ -418,6 +418,12 @@ $$\Delta \dot{g} += g_{max}/\tau_{syn}$$
 
 Evolves as: $\dot{g}(t) = (g_{max}/\tau) \cdot e^{-t/\tau}$, giving a fast conductance transient with default $\tau_{syn} = 5$ ms.
 
+> **Standalone version and known error.** [`efference_circuit.py`](efference_circuit.py)
+> is this model as a tested Python module. Two points in this section do not hold
+> for the viewer: conductances labelled nS are numerically µS, and the
+> MN→MN synapse in the viewer never decays, which silences MOT. See
+> [docs/efference_circuit.md](docs/efference_circuit.md).
+
 #### Simulation Parameters
 
 | Parameter | Default | Description |
