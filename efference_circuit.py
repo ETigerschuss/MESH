@@ -211,16 +211,20 @@ def gap_junction_params(**changes) -> CircuitParams:
     return replace(base, **changes)
 
 
-def preprint_params(**changes) -> CircuitParams:
+def preprint_params(gj_scale: float = 1.0, **changes) -> CircuitParams:
     """Gap junctions only, HS->MOT : HS->MOS = 7 : 3 as in Falt et al. (2026).
 
     The preprint sets the summed coupling of the seven MOS partners equal to that
-    of the three MOT partners. ASSUMPTION: the total per HS cell stays 0.2 uS; the
-    preprint gives no absolute strength. g_nap refitted to 120 / 100 Hz at rest.
+    of the three MOT partners. The absolute strength is a FREE PARAMETER, since no
+    voltage or spike rate of MOT/MOS has been measured: gj_scale multiplies all
+    LPTC-MN junctions (1.0 = 0.2 uS per HS cell). g_nap is fitted to 120 / 100 Hz
+    at gj_scale=1; for other values pass the result through fit_rest_rates().
     """
     base = gap_junction_params(
         mot=replace(README_MOT, g_nap_uS=2.95), mos=replace(README_MOS, g_nap_uS=2.2),
-        g_gj_hs_mot_uS=0.14, g_gj_hs_mos_uS=0.06, g_gj_vs_mos_uS=0.06)
+        g_gj_hs_mot_uS=0.14 * gj_scale, g_gj_hs_mos_uS=0.06 * gj_scale,
+        g_gj_vs_mos_uS=0.06 * gj_scale,
+        c_gj_mn_nF=0.8 * gj_scale)              # keeps the filter times fixed
     return replace(base, **changes)
 
 
@@ -570,3 +574,22 @@ def simulate(i_ext=None, dt_s: float = 1 / 120, params: CircuitParams | None = N
         spike_times_ms={k: np.concatenate([o["spike_times_ms"][k] for o in outs])
                         if outs else np.empty(0) for k in MOTOR_NEURONS},
     )
+
+
+def fit_rest_rates(p: CircuitParams, mot_hz: float = 120.0, mos_hz: float = 100.0,
+                   tol_hz: float = 1.0) -> CircuitParams:
+    """Refit g_nap of MOT and MOS so that both rest at the given rates."""
+    q = replace(p, gj_mode="bidirectional", noise_nA=0.0)
+    g = np.array([p.mot.g_nap_uS, p.mos.g_nap_uS])
+    for _ in range(25):
+        q = replace(q, mot=replace(q.mot, g_nap_uS=g[0]), mos=replace(q.mos, g_nap_uS=g[1]))
+        res = simulate(params=q, duration_s=2, dt_s=0.01)
+        rate = np.array([(res.mean_rate(k + "_L") + res.mean_rate(k + "_R")) / 2
+                         for k in ("MOT", "MOS")])
+        err = rate - (mot_hz, mos_hz)
+        if np.all(np.abs(err) <= tol_hz):
+            return replace(p, mot=q.mot, mos=q.mos)
+        # About 12 Hz per uS. Small steps, since too much g_nap ends in
+        # depolarisation block instead of a higher rate.
+        g = np.maximum(0.0, g - np.clip(err / 12.0, -0.5, 0.5))
+    raise ValueError(f"no fit: MOT {rate[0]:.0f} Hz, MOS {rate[1]:.0f} Hz")

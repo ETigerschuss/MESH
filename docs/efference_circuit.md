@@ -114,6 +114,33 @@ partners, so HS-MOT : HS-MOS = 7 : 3 (the viewer uses 1 : 1).
 - **Weak visual direction:** the preprint shows a clear OKR and calcium responses
   in MOT and MOS. Whether +6 Hz would suffice is open.
 
+### Junction strength as a free parameter
+
+There are no recordings of MOT/MOS voltage or spike rate (confirmed by ÉT), so the
+absolute strength stays free: `fit_rest_rates(preprint_params(gj_scale))`. Resting
+rates are refitted to 120 / 100 Hz at every strength; filter time constants
+do not change with the strength. A gj_scale of 1 means 0.2 µS per HS cell.
+
+| gj_scale | HSE when MOT fires 20 Hz slower / faster | MOT, MOS when HS is +8 mV | MOT, MOS when HS is -5 mV | MN voltage that gives -1.5 mV in HSE |
+|---|---|---|---|---|
+| 0.25 | -0.5 / +0.3 mV | +1, 0 Hz | -1, 0 Hz | -63 mV |
+| 0.5 | -0.8 / +0.5 mV | +2, +1 Hz | -2, -1 Hz | -59 mV |
+| 1 | -1.3 / +0.8 mV | +6, +3 Hz | -4, -2 Hz | -57 mV |
+| 2 | -1.9 / +1.2 mV | +9, +4 Hz | -6, -5 Hz | -56 mV |
+| 4 | -2.1 / +1.8 mV | +11, +7 Hz | -9, -6 Hz | -56 mV |
+| 8 | no resting state at 120 / 100 Hz found by varying g_NaP alone | | | |
+
+Same current into all four MNs in the first column, so MOS changes too (by 20 to
+35 Hz). Rates are resolved to about 1 Hz.
+
+- **Depends on the strength:** size of the efference copy, size of the visual
+  drive, and how strongly the MNs must be inhibited to explain Fig. 5e.
+- **Does not depend on it:** which cells are coupled (MOT with HS only, MOS with
+  HS and VS1-4), the signs, larger HS shifts for slower than for faster MN
+  firing, and a visual drive of about 11 Hz at most in this range.
+- Every strength from 0.25 to 4 reaches the -1.5 mV of Fig. 5e at some plausible
+  MN voltage (last column), so the preprint excludes none of them.
+
 ### Control without efference copy: `gj_mode="resting_mn"`
 
 LPTCs see each MN held at its mean resting voltage. The efference copy is gone

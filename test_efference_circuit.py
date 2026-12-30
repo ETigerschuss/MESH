@@ -243,6 +243,31 @@ def test_preprint_variant():
     assert side_mean(res, "MOS") == pytest.approx(100, abs=2)
 
 
+def test_motor_neurons_have_the_partners_of_fig_4h():
+    partners = {m: {a.split("_")[0] for a, b, *_ in ec._gap_junctions(ec.preprint_params())
+                    if b == m} for m in MNS}
+    hs, vs = {"HSN", "HSE", "HSS"}, {"VS1", "VS2", "VS3", "VS4"}
+    assert partners == {"MOT_L": hs, "MOT_R": hs, "MOS_L": hs | vs, "MOS_R": hs | vs}
+
+
+def test_junction_strength_is_a_free_parameter():
+    """Stronger junctions, same resting rates: both directions grow."""
+    def run(p, cells, amp):
+        i = np.zeros(1300)
+        i[500:] = amp
+        return simulate({c: i for c in cells}, DT, p)
+    weak, strong = (ec.fit_rest_rates(ec.preprint_params(k)) for k in (0.5, 2.0))
+    for p in (weak, strong):
+        res = simulate(params=p, duration_s=2, dt_s=DT)
+        assert side_mean(res, "MOT") == pytest.approx(120, abs=2)
+        assert side_mean(res, "MOS") == pytest.approx(100, abs=2)
+    a, b = run(weak, MNS, 10.0), run(strong, MNS, 10.0)
+    assert shift(b, "HSE_R") > 1.5 * shift(a, "HSE_R") > 0
+    a, b = run(weak, HS, 8.0), run(strong, HS, 8.0)
+    gain = [side_mean(r, "MOT", 700) - side_mean(r, "MOT", 0, 500) for r in (a, b)]
+    assert gain[1] > gain[0] + 2
+
+
 def test_resting_mn_removes_the_efference_copy_but_not_the_load():
     def run(gj_mode, cells, amp):
         i = np.zeros(1300)
