@@ -420,8 +420,9 @@ After one spike: $g(t) = (g_{max}/\tau) \cdot t \cdot e^{-t/\tau}$, giving a fas
 
 > **Standalone version and known errors.** [`efference_circuit.py`](efference_circuit.py)
 > is this model as a tested Python module. Conductances labelled nS in this section
-> are numerically µS. Viewers built before the MN→MN synapse was repaired, including
-> the pre-built one under Releases, let that synapse accumulate, which silences MOT. See
+> are numerically µS. Viewers built from this repository before the MN→MN synapse was
+> repaired let that synapse accumulate, which silences MOT; rebuild them. The pre-built
+> viewer under Releases (v1.0.0) contains no circuit model and is not affected. See
 > [docs/efference_circuit.md](docs/efference_circuit.md).
 
 #### Simulation Parameters

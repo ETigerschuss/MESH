@@ -5167,7 +5167,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
                     // 6) Alpha syn: MN axon -> LPTC dend (update conductance)
                     for (const s of alphaSyns) {
-                        s.g  += s.dg*dt;
+                        s.g  += (s.dg - s.g/s.tau)*dt;
                         s.dg -= s.dg/s.tau*dt;
                         s.g   = Math.max(0, s.g);
                         dVd[s.post] += -s.g*pGspike*(V[s.post][0]-s.Erev)/Cd;
