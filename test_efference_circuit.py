@@ -70,10 +70,18 @@ JS_CELLS = {
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
-@pytest.mark.parametrize("cells", JS_CELLS)
-def test_reproduces_viewer_javascript(cells, tmp_path):
-    """Runs the viewer's own code and compares all 22 voltages, stimulus included."""
+@pytest.mark.parametrize("cells, synapse", [
+    ("ui", "decaying"), ("preset", "decaying"), ("readme", "decaying"), ("preset", "viewer")])
+def test_reproduces_viewer_javascript(cells, synapse, tmp_path):
+    """Runs the viewer's own code and compares all 22 voltages, stimulus included.
+
+    synapse="viewer" undoes the decay repair first, i.e. tests the original code.
+    """
     src = VIEWER.read_text(encoding="utf-8")
+    if synapse == "viewer":
+        repaired = "s.g  += (s.dg - s.g / s.tau) * dt;"
+        assert src.count(repaired) == 1
+        src = src.replace(repaired, "s.g  += s.dg * dt;")
     js = (between(src, "const CELL_NAMES = [", "// ── Tier 1 Circuit Model")
           + between(src, "const dt = 0.01;", "// ── Build UI ──")
           + "simTime=300;noiseLevel=0;stimAmp=2;stimStart=100;stimEnd=200;stimTargets=['HSE_R','MOT_L'];"
@@ -84,7 +92,7 @@ def test_reproduces_viewer_javascript(cells, tmp_path):
     script.write_text(js, encoding="utf-8")
     ref = json.loads(subprocess.check_output(["node", str(script)]))
 
-    c = Circuit(viewer_params(cells), settle_ms=0)
+    c = Circuit(viewer_params(cells, alpha_synapse=synapse), settle_ms=0)
     drive = c._currents({"HSE_R": 2, "MOT_L": 2})
     # The viewer applies the stimulus during steps 60000..70000 inclusive.
     now, seen = 0, []

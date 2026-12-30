@@ -3181,7 +3181,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 if (Vpre > s.thresh && s.prevV <= s.thresh) s.dg += s.gMax/s.tau;
                 s.prevV = Vpre;
                 // Advance alpha-function ODE: g rises then decays with time constant tau
-                s.g  += s.dg * dt;
+                s.g  += (s.dg - s.g / s.tau) * dt;
                 s.dg -= s.dg / s.tau * dt;
                 s.g   = Math.max(0, s.g);                   // prevent negative conductance
                 if (s.gMax < 1e-15) return 0;

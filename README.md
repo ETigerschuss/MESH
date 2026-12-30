@@ -414,14 +414,14 @@ Default thresholds: $V_{thresh} = -40$ mV, $V_{scale} = 20$ mV. $E_{rev} = 0$ mV
 **Alpha-function synapses (MN pre-synaptic, spike-triggered):**
 
 On spike detection (upward $V_{pre}$ crossing of 0 mV):
-$$\Delta \dot{g} += g_{max}/\tau_{syn}$$
+$$k \mathrel{+}= g_{max}/\tau_{syn}, \qquad \dot{k} = -k/\tau_{syn}, \qquad \dot{g} = k - g/\tau_{syn}$$
 
-Evolves as: $\dot{g}(t) = (g_{max}/\tau) \cdot e^{-t/\tau}$, giving a fast conductance transient with default $\tau_{syn} = 5$ ms.
+After one spike: $g(t) = (g_{max}/\tau) \cdot t \cdot e^{-t/\tau}$, giving a fast conductance transient with default $\tau_{syn} = 5$ ms.
 
-> **Standalone version and known error.** [`efference_circuit.py`](efference_circuit.py)
-> is this model as a tested Python module. Two points in this section do not hold
-> for the viewer: conductances labelled nS are numerically µS, and the
-> MN→MN synapse in the viewer never decays, which silences MOT. See
+> **Standalone version and known errors.** [`efference_circuit.py`](efference_circuit.py)
+> is this model as a tested Python module. Conductances labelled nS in this section
+> are numerically µS. Viewers built before the MN→MN synapse was repaired, including
+> the pre-built one under Releases, let that synapse accumulate, which silences MOT. See
 > [docs/efference_circuit.md](docs/efference_circuit.md).
 
 #### Simulation Parameters

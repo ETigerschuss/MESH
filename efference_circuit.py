@@ -33,12 +33,12 @@ conductance numbers "nS"; that label is wrong by a factor of 1000 (see
 ``docs/efference_circuit.md``). Numbers are unchanged here, only the label is
 corrected.
 
-Difference from the viewer
---------------------------
-``alpha_synapse="decaying"`` (default) implements the alpha function that the
-viewer's own comment specifies. The viewer code omits the decay of g, so each
-MN spike adds a *permanent* conductance and MOT ends in depolarisation block.
-``alpha_synapse="viewer"`` reproduces that behaviour exactly.
+The former viewer synapse
+-------------------------
+``alpha_synapse="decaying"`` (default) is the alpha function that the viewer's
+comment specifies. Until this was repaired, the viewer code omitted the decay of
+g, so each MN spike added a *permanent* conductance and MOT ended in
+depolarisation block. ``alpha_synapse="viewer"`` reproduces that old behaviour.
 """
 
 from __future__ import annotations
@@ -192,7 +192,7 @@ class CircuitParams:
 
 
 def viewer_params(cells: str = "ui", **changes) -> CircuitParams:
-    """The viewer's model, flaw included. cells: "ui", "preset" or "readme"."""
+    """The viewer's model before the synapse repair. cells: "ui", "preset" or "readme"."""
     mot, mos = {
         "ui": (MNParams(), MNParams()),
         "preset": (PRESET_MOT, PRESET_MOS),
