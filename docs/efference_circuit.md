@@ -5,7 +5,8 @@ Python module. With `viewer_params(...)` it reproduces the viewer's JavaScript t
 better than 1e-4 mV in all 22 cells (tested by running that JavaScript in Node).
 The viewer itself is not changed.
 
-All rates are means of the left and right cell, without noise, after settling.
+Unless a side is named, rates are means of the left and right cell, without noise,
+after settling.
 
 ## Findings in the viewer model
 
@@ -51,15 +52,40 @@ Constant current into MOT and MOS on both sides; shift of mean HSE_R voltage:
 | +60 nA | 122 → 196 Hz | 102 → 165 Hz | +2.17 mV | 0.00 | 0.00 |
 
 - The sign follows the motor neuron: inhibiting MOT hyperpolarises HS.
-- `lptc_to_mn` removes only the efference copy and changes motor rates by at most
-  about 4 Hz, so it is the control to compare against. `off` also removes the
-  visual drive through the junctions and lowers MOS to 92 Hz.
+- `lptc_to_mn` removes only the efference copy. With current into the motor
+  neurons, motor rates then differ by at most about 4 Hz. **It is not a clean
+  control when HS is inhibited**: the junctions also load HS electrically, and
+  without that load -2 nA into HSN, HSE and HSS hyperpolarises HSE by 24 mV
+  instead of 4.6 mV and lowers MOT to 105 Hz instead of 119 Hz. `off` also removes
+  the visual drive through the junctions and lowers MOS to 92 Hz.
 - Raising all LPTC-MN junctions from 0.1 to 0.5 µS lifts the +60 nA shift only to
   3.4 mV, and moves the resting rates to 134 / 124 Hz.
 - **The visual direction is weak.** Depolarising HSN, HSE and HSS together by
   6 mV raises MOT by about 3 Hz. Graded chemical release starts at -40 mV, but HS
   rests at -55 mV, so only the gap junctions carry signal. This matters for any
   closed loop.
+
+## Variant without chemical synapses
+
+`gap_junction_params()` drops all chemical synapses (`chemical_synapses=False`).
+BIPS then has no effect on the circuit. Without refitting, MOT / MOS rest at
+114 / 96 Hz; g_NaP 3.35 / 1.65 restores 120 / 100 Hz. The MOT value lies above the
+viewer's input limit of 3.
+
+| Right side | with chemical synapses | gap junctions only |
+|---|---|---|
+| MOT / MOS at rest | 122 / 101 Hz | 120 / 100 Hz |
+| Left-right difference at rest, MOT | about 3 Hz (3 vs 6 contacts) | none |
+| +10 nA into all MNs: MOT, MOS | +18, +15 Hz | +18, +17 Hz |
+| ... shift of HSE | +0.70 mV | +0.73 mV |
+| +60 nA into all MNs: MOT, MOS | +75, +64 Hz | +75, +72 Hz |
+| ... shift of HSE | +2.17 mV | +2.28 mV |
+| +5 nA into HSN, HSE, HSS (about +6 mV): MOT, MOS | +3, +2 Hz | +3, +3 Hz |
+| +20 nA into HSN, HSE, HSS (about +16 mV): MOT, MOS | +9, +8 Hz | +9, +8 Hz |
+
+Once the synapse decays, the chemical synapses change little: rates, efference
+copy and visual drive are nearly the same. The variant is simpler and
+left-right symmetric, but does not strengthen the weak visual direction.
 
 ## Absolute scale is undetermined
 

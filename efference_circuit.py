@@ -21,6 +21,9 @@ Quick start
     res = simulate({"HSE_R": i_nA}, dt_s=1/120)  # i_nA: array (T,)
     res.spike_times_ms["MOT_R"], res.rate_hz["MOT_R"], res.v_mV["HSE_R"]
 
+    # variant without chemical synapses
+    c = Circuit(gap_junction_params())
+
 Units
 -----
 ms, mV, nF, uS, nA, MOhm. These are mutually consistent: uS * mV = nA,
@@ -162,6 +165,7 @@ class CircuitParams:
     # (set g_gj_lptc_uS=0 for those).
     gj_mode: str = "bidirectional"
 
+    chemical_synapses: bool = True     # False: gap junctions only, BIPS drops out
     g_graded_exc_uS: float = 0.005     # per contact
     g_graded_inh_uS: float = 0.004
     g_spike_exc_uS: float = 0.02
@@ -193,6 +197,14 @@ def viewer_params(cells: str = "ui", **changes) -> CircuitParams:
     }[cells]
     base = CircuitParams(mot=mot, mos=mos, bips=mot, h2=mot,
                          alpha_synapse="viewer")
+    return replace(base, **changes)
+
+
+def gap_junction_params(**changes) -> CircuitParams:
+    """No chemical synapses; g_nap refitted to the same 120 / 100 Hz at rest."""
+    base = CircuitParams(mot=replace(README_MOT, g_nap_uS=3.35),
+                         mos=replace(README_MOS, g_nap_uS=1.65),
+                         chemical_synapses=False)
     return replace(base, **changes)
 
 
@@ -373,7 +385,7 @@ class Circuit:
 
         syn = []
         for (a, b), (n, erev) in CHEMICAL_SYNAPSES.items():
-            if a in p.disabled or b in p.disabled:
+            if not p.chemical_synapses or a in p.disabled or b in p.disabled:
                 continue
             # As in the viewer, only MOT/MOS release per spike. BIPS spikes but
             # is treated as a graded releaser.

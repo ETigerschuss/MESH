@@ -211,6 +211,26 @@ def test_removing_the_efference_copy_barely_changes_motor_output():
             assert side_mean(a, kind, *window) == pytest.approx(side_mean(b, kind, *window), abs=6)
 
 
+# ── Variant without chemical synapses ────────────────────────────────────────
+
+def test_gap_junction_variant_rests_at_targets_and_is_symmetric():
+    p = ec.gap_junction_params()
+    assert len(Circuit(p)._syn_gmax) == 0
+    res = simulate(params=p, duration_s=2, dt_s=DT)
+    assert side_mean(res, "MOT") == pytest.approx(120, abs=2)
+    assert side_mean(res, "MOS") == pytest.approx(100, abs=2)
+    np.testing.assert_allclose(res.v_mV["MOT_L"], res.v_mV["MOT_R"])
+
+
+@pytest.mark.parametrize("gj_mode, expected", [("bidirectional", 2.3), ("lptc_to_mn", 0.0)])
+def test_gap_junction_variant_efference_copy(gj_mode, expected):
+    i = np.zeros(1300)
+    i[500:] = 60.0
+    res = simulate({m: i for m in MNS}, DT, ec.gap_junction_params(gj_mode=gj_mode))
+    for cell in HS:
+        assert shift(res, cell) == pytest.approx(expected, abs=0.3)
+
+
 # ── Interface ────────────────────────────────────────────────────────────────
 
 def test_step_keeps_time_and_reset_repeats():
