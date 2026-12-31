@@ -26,8 +26,11 @@ class SuperBowl:
 
         self.xres_scale = xres_scale
         self.yres_scale = yres_scale
-        self.xdim = xfov * self.xres_scale
-        self.ydim = yfov * self.yres_scale
+        # A rotation can bring any part of the sphere into view. With rot_offset, stimuli are
+        # therefore drawn on the whole sphere (360 x 180 deg) and cropped after the rotation.
+        self.rotated = screen_type != "Flat" and any(rot_offset)
+        self.xdim = (360 if self.rotated else xfov) * self.xres_scale
+        self.ydim = (180 if self.rotated else yfov) * self.yres_scale
 
         pygame.init()
         display_info = pygame.display.get_desktop_sizes()
@@ -179,7 +182,7 @@ class SuperBowl:
 
     def bar_horizontal(self, width, color=0, color_b=255, offset=0):
         width *= self.yres_scale
-        offset = int((self.xdim / 2) + (offset * self.yres_scale) - (width / 2))
+        offset = int(((self.ydim if self.rotated else self.xdim) / 2) + (offset * self.yres_scale) - (width / 2))
         pic = np.ones([self.xdim, self.ydim], dtype=np.uint8) * color_b
         pic[:, offset:(offset + width)] = color
         return pic.astype(np.uint8)
@@ -896,7 +899,7 @@ class BowlProjection:
 
         self.flat_to_bowl = 0
 
-        if rot_offset == (0, 0, 0):
+        if not any(rot_offset):
             self.flat_to_bowl = lambda img: jit_image_to_bowl(img, self.rhos, self.phis, self.mask)
         else:
             roll, pitch, yaw = [jnp.deg2rad(a) for a in rot_offset]
@@ -915,8 +918,10 @@ class BowlProjection:
             )
             rmat = rz @ ry @ rx
 
-            lon = jnp.linspace(-jnp.pi, jnp.pi, self.stim_x, endpoint=False)
-            lat = jnp.linspace(-jnp.pi / 2, jnp.pi / 2, self.stim_y, endpoint=False)
+            # Directions of the visible texture pixels: longitude is the angle around the optical
+            # axis (0 = middle), latitude + 90 deg the angle from it.
+            lon = jnp.deg2rad(jnp.arange(self.stim_x) / stim_scale_x - self.stim_width / 2)
+            lat = jnp.deg2rad(jnp.arange(self.stim_y) / stim_scale_y - 90)
             lon, lat = jnp.meshgrid(lon, lat, indexing="xy")
 
             lon = lon.T
@@ -930,12 +935,14 @@ class BowlProjection:
             vr = v @ rmat.T
 
             lon_r = jnp.arctan2(vr[..., 1], vr[..., 0])
-            lat_r = jnp.arcsin(vr[..., 2])
+            lat_r = jnp.arcsin(vr[..., 2].clip(-1, 1))
 
-            ix = jnp.mod((lon_r + jnp.pi) / (2 * jnp.pi) * self.stim_x, self.stim_x - 1)
-            iy = ((lat_r + jnp.pi / 2) / jnp.pi * self.stim_y).clip(0, self.stim_y - 1)
+            # Where to read them in the stimulus, which covers the whole sphere.
+            sphere_x, sphere_y = int(360 * stim_scale_x), int(180 * stim_scale_y)
+            ix = jnp.round((jnp.rad2deg(lon_r) + 180) * stim_scale_x).astype(int) % sphere_x
+            iy = jnp.round((jnp.rad2deg(lat_r) + 90) * stim_scale_y).astype(int)
 
-            self.rotation_coord = [jnp.round(ix).astype(int), jnp.round(iy).astype(int)]
+            self.rotation_coord = [ix, iy.clip(0, sphere_y - 1)]
 
             self.flat_to_bowl = lambda img: jit_image_to_bowl(
                 jit_rotate_sphere(img, self.rotation_coord), self.rhos, self.phis, self.mask
